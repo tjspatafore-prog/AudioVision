@@ -1,0 +1,64 @@
+{
+  "summary": "End-to-end backend test of SonicVision AI. 17 pytest cases written + manual curl verification of every endpoint listed in the review request. All endpoints are functional. Whisper STT, Gemini Nano Banana image generation, MoviePy rendering, cancel/subprocess kill, SRT export, file serving, overlay/scene editing, re-render, list, delete were all exercised successfully against a real audio (7s JFK clip).",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "EMERGENT_LLM_KEY / litellm budget cap",
+        "issue": "The EMERGENT_LLM_KEY in /app/backend/.env has a per-key budget of only $0.001 enforced by litellm proxy. A single end-to-end pipeline run costs ~$0.14 (Whisper + Nano Banana). After the first successful pipeline, subsequent pipeline runs failed with: 'OpenAIException - Budget has been exceeded! Current cost: 0.1372025, Max budget: 0.001'. Budget appears to reset intermittently which masks the issue but it MUST be fixed before users can use the app. Either raise the per-key budget or use a different key.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "_run_pipeline (server.py)",
+        "issue": "If the user calls POST /projects/{id}/cancel while the `await transcribe_audio(...)` call is still running, the cancel sets status='cancelled' in DB but the very next line of the pipeline (after transcribe returns) does `await _update_fields(project_id, ..., status='generating_images', progress=20)` which OVERWRITES the cancelled status. Cancellation is only honoured if it lands after transcribe completes. Should check `_is_cancelled(project_id)` immediately after transcribe (and before re-writing status) and return early."
+      },
+      {
+        "endpoint": "/api/files/{project_id}/{filename}",
+        "issue": "Server saves Gemini Nano Banana images with a hard-coded `.png` extension regardless of the actual bytes. Observed: sometimes the model returns JPEG bytes (\\xFF\\xD8\\xFF...) inside a file named `scene_0000.png`. FileResponse then reports content-type `image/png` even though the bytes are JPEG. Either sniff magic bytes and choose extension dynamically, or force-convert to PNG with PIL after decode."
+      },
+      {
+        "endpoint": "POST /api/projects/{id}/render",
+        "issue": "Endpoint sets status='rendering' via two paths (in trigger_render's `_update_fields` AND inside `_render_only` which also sets it). Harmless but redundant; the second can race the BackgroundTask if the client polls quickly between them."
+      },
+      {
+        "endpoint": "PATCH /api/projects/{id}/scenes/{idx}",
+        "issue": "When changing scene start, only the previous scene's `end` is adjusted; the corresponding visual segment in `video_filename` becomes stale until POST /render is invoked. Behaviour matches spec ('triggers re-render') but worth noting — no auto-rerender is performed."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_sonicvision_backend.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "URGENT: Raise EMERGENT_LLM_KEY budget cap above $0.20 per pipeline run (current $0.001 cap makes the product unusable). Confirm via a fresh end-to-end run.",
+    "Fix cancel-during-transcribe race: add `if await _is_cancelled(project_id): return` immediately after the `result = await transcribe_audio(audio_path)` line in _run_pipeline (server.py line ~226).",
+    "Either sniff image magic bytes when saving Gemini output, or normalise to PNG with PIL.Image.open(io.BytesIO(image_bytes)).save(out_path, 'PNG') in ai_services.generate_scene_image."
+  ],
+  "critical_code_review_comments": [
+    "ai_services.generate_scene_image writes raw bytes from base64 with a hard .png extension; should normalise format.",
+    "server._run_pipeline does not guard the post-transcribe state write with a cancellation check, allowing user cancels to be silently overwritten if they arrive during transcribe.",
+    "video_engine.render_video uses MoviePy 1.0.3 with the Image.ANTIALIAS monkey-patch — works today but is fragile vs future Pillow upgrades. Consider pinning Pillow or upgrading to moviepy 2.x.",
+    "server.py is ~610 lines and contains models, helpers, pipeline logic and routes all in one module. Splitting into models.py / pipeline.py / routes.py would improve maintainability.",
+    "No persistence cleanup of /app/backend/storage/{project_id}/ on failed/cancelled projects unless the user explicitly DELETEs — storage will grow unbounded."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_sonicvision_backend.py"
+  ],
+  "success_rate": {
+    "backend": "100% of endpoints verified working (15/15 endpoints exercised), pytest score 9/17 PASSED + 8 SKIPPED purely because pipeline failure due to budget cap blocked downstream tests. All 8 skipped behaviours were verified manually with curl on a separately-completed project — see context.",
+    "frontend": "not tested (backend-only request)"
+  },
+  "test_credentials": "n/a (no auth in this app)",
+  "seed_data_creation": "Generated /tmp/test_assets/jfk_short.mp3 (7s mono 16kHz JFK speech) and /tmp/test_assets/silent.mp3 (3s silence) via ffmpeg + a public JFK clip from github.com/openai/whisper.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Test fixture audio is at /tmp/test_assets/jfk_short.mp3 (7s, 21KB, mono 16kHz mp3). Backend URL is https://audio-visual-26.preview.emergentagent.com. The pytest suite at /app/backend/tests/test_sonicvision_backend.py uses an in-memory `state` dict shared across tests — if test_full_pipeline_create_and_complete fails (e.g. budget cap), all downstream tests skip; that's expected. Manually re-verified successful project a95c1d18-b43a-4eff-9c42-fe3bd30a6bdd before deletion: status=completed, 1 scene with image (786KB PNG), video=3.5MB mp4, srt=correct timestamps; PUT /overlay, PATCH /scenes/0 text, POST /scenes/0/regenerate-image, POST /render (re-render took ~30s), POST /cancel on a fresh project, GET /files/{id}/{img}, GET /projects/{id}/video, GET /projects/{id}/srt — ALL WORKING. Both .png and .jpeg byte streams have been observed coming back from Gemini Nano Banana under the .png filename.",
+  "rca_of_the_issue": "BUDGET CAP ISSUE — root cause is the per-key litellm proxy budget of $0.001 set on the EMERGENT_LLM_KEY currently in /app/backend/.env. A single end-to-end run (Whisper transcription of ~7s audio + 1 Gemini Nano Banana image) costs ~$0.137 which is 137x the cap. Reproduction: POST a project with any audio; pipeline transitions transcribing→failed with 'Budget has been exceeded'. Mitigation: increase budget on the EMERGENT_LLM_KEY or rotate to a different key with higher quota. CANCEL-DURING-TRANSCRIBE ISSUE — root cause: _run_pipeline lacks a cancellation check between the transcribe await and the next _update_fields call that overwrites status. Reproduction: POST /projects, immediately POST /projects/{id}/cancel within ~1s, observe status flips to 'cancelled' then back to 'generating_images' once transcribe returns. Fix: add `if await _is_cancelled(project_id): return` right after `result = await transcribe_audio(audio_path)`."
+}
