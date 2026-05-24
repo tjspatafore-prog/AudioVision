@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration-4 backend tests for two new features (burn_subtitles + style_override) and a new endpoint (PUT /api/projects/{id}/burn-subtitles). All 10 tests PASS in 47s wall-time (real Whisper + Nano Banana + MoviePy, no mocks). The end-to-end pipeline completes successfully with burn_subtitles=False and produces a downloadable MP4. Style override propagates through the pipeline and regenerate-image endpoint. Light regression on GET /api/, /style-presets, /projects passes.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "Background teaser generation (POST /api/projects/{id}/teaser)",
+        "issue": "Endpoint returns 200 + status='generating' as designed, but the background task fails with FileNotFoundError: 'ffmpeg' because /usr/bin/ffmpeg is NOT installed on this container (despite review_request stating it would be). teaser_engine.py calls subprocess.run(['ffmpeg', ...]) directly; MoviePy works because it pulls ffmpeg from the bundled imageio-ffmpeg binary at /root/.venv/lib/python3.11/site-packages/imageio_ffmpeg/binaries/ffmpeg-linux-aarch64-v7.0.2. Pre-existing env issue (not introduced by iter-4). Fix options: (a) install ffmpeg via apt, (b) change teaser_engine.py to use imageio_ffmpeg.get_ffmpeg_exe() instead of hardcoded 'ffmpeg'."
+      }
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iteration4_features.py",
+    "/app/test_reports/pytest/iteration4_results.xml"
+  ],
+  "action_items": [
+    "Optional: make teaser_engine.py use imageio_ffmpeg.get_ffmpeg_exe() OR install system ffmpeg so background teaser rendering can actually complete (otherwise teaser_status stays 'failed' with teaser_error='[Errno 2] No such file or directory: ffmpeg')."
+  ],
+  "critical_code_review_comments": [
+    "burn_subtitles plumbing is correct end-to-end: Project model (server.py:80) default True, POST /api/projects Form param (server.py:487) accepts true/false, PUT /api/projects/{id}/burn-subtitles handler (server.py:625-630) toggles via BurnUpdate, _run_pipeline (server.py:351) and _render_only (server.py:411) both pass project.burn_subtitles into _run_render_subprocess, render_runner.py:32 forwards it, video_engine.py:208 short-circuits the text overlay when False. Clean cohesive change.",
+    "style_override plumbing is correct: Scene model (server.py:66) Optional[str]=None, SceneUpdate.style_override (server.py:106), PATCH handler (server.py:595-598) trims and treats empty string as clear-to-None (good UX), pipeline (server.py:291) and regenerate-image (server.py:564) both consult `scene.style_override or project.style` before generate_scene_image. Symmetric and minimal.",
+    "Minor: server.py is now ~763 lines — still trending towards needing a split into models.py / routes.py / pipeline.py. Carry-over from iter-2/iter-3.",
+    "Pre-existing: teaser_engine.py:20 + :89 hardcode the 'ffmpeg' binary name; this only works when ffmpeg is on PATH. Consider centralizing on imageio_ffmpeg.get_ffmpeg_exe() so the app is portable across containers (this would also have caught the current env regression silently)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration4_features.py"
+  ],
+  "success_rate": {
+    "backend": "10/10 tests PASS (100%). TestRegression(3/3): root, style-presets, list-projects. TestBurnSubtitlesField(3/3): create default True, create explicit False, PUT toggle false->true. TestStyleOverrideAndRender(3/3): PATCH set/clear/reset style_override on scene 0, regenerate-image succeeds while scene.style_override='anime' is preserved + image_filename set + image_status=completed, end-to-end pipeline completes with burn_subtitles=False and video_filename set + GET /video downloadable. TestTeaserRegression(1/1): POST /teaser returns 200 (note: background teaser job itself fails due to missing system ffmpeg — see minor issues).",
+    "frontend": "not tested (backend-only request per review)"
+  },
+  "test_credentials": "n/a (no auth in this app)",
+  "seed_data_creation": "Restored /tmp/test_assets/jfk_short.mp3 (21KB, 7s mono 16kHz) by copying from /app/backend/storage/02292a96-b745-4cc2-b504-ffdcc1b5e3d4/audio.mp3 (the file referenced as 'cached' by review_request was NOT actually present at session start).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Run via: REACT_APP_BACKEND_URL=... pytest /app/backend/tests/test_iteration4_features.py -v. Each test cleans up its own project. The e2e_project fixture is module-scoped and shared across TestStyleOverrideAndRender + TestTeaserRegression to avoid spending two Nano Banana credits. If you need to re-test the teaser flow end-to-end, first install ffmpeg (apt-get install ffmpeg) or patch teaser_engine.py to use imageio_ffmpeg.get_ffmpeg_exe(). The iter-2 teaser test (test_iteration2_features.py) likely depended on a different container where ffmpeg WAS installed; that test would currently fail in this env for the same reason.",
+  "rca_of_the_issue": "No new bugs from iter-4. The only flagged issue is a pre-existing portability bug: teaser_engine.py invokes subprocess.run(['ffmpeg', ...]) but this container lacks /usr/bin/ffmpeg. The main video render survives because MoviePy's get_ffmpeg_exe() picks up imageio-ffmpeg's bundled binary. Symptom: teaser endpoint returns 200 (background task accepted) but project.teaser_status flips to 'failed' with teaser_error='[Errno 2] No such file or directory: ffmpeg'. Mitigation: either install ffmpeg system-wide or change the two subprocess calls in teaser_engine.py (lines 20, 89) from 'ffmpeg' to imageio_ffmpeg.get_ffmpeg_exe()."
+}

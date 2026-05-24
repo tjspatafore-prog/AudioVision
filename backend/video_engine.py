@@ -188,6 +188,7 @@ def render_video(
     audio_duration: float,
     aspect_ratio: str = "16:9",
     resolution: str = "720p",
+    burn_subtitles: bool = True,
 ) -> str:
     """Render the final music video MP4."""
     video_w, video_h = _video_size(aspect_ratio, resolution)
@@ -204,12 +205,16 @@ def render_video(
 
         base_clip = _scene_video(image_paths, duration, idx, video_w, video_h)
 
-        overlay_np = _render_text_overlay_image(scene["text"], video_w, video_h, overlay_style)
-        text_clip = ImageClip(overlay_np, transparent=True).set_duration(duration)
-
-        composite = CompositeVideoClip(
-            [base_clip, text_clip], size=(video_w, video_h)
-        ).set_duration(duration)
+        if burn_subtitles and scene.get("text"):
+            overlay_np = _render_text_overlay_image(scene["text"], video_w, video_h, overlay_style)
+            text_clip = ImageClip(overlay_np, transparent=True).set_duration(duration)
+            composite = CompositeVideoClip(
+                [base_clip, text_clip], size=(video_w, video_h)
+            ).set_duration(duration)
+        else:
+            composite = CompositeVideoClip(
+                [base_clip], size=(video_w, video_h)
+            ).set_duration(duration)
         clips.append(composite)
 
     if not clips:

@@ -29,6 +29,7 @@ def main() -> int:
         audio_duration=payload["audio_duration"],
         aspect_ratio=payload.get("aspect_ratio", "16:9"),
         resolution=payload.get("resolution", "720p"),
+        burn_subtitles=payload.get("burn_subtitles", True),
     )
     return 0
 

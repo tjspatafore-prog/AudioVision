@@ -3,15 +3,6 @@ import WaveSurfer from "wavesurfer.js";
 import RegionsPlugin from "wavesurfer.js/dist/plugins/regions.esm.js";
 import { Play, Pause } from "lucide-react";
 
-/**
- * Waveform scrubber synced to scene markers.
- *
- * Props:
- *   audioUrl: string
- *   scenes: [{idx, start, end, text}]
- *   onSceneJump(idx)              - clicked a scene region
- *   onSceneStartChange(idx, sec)  - dragged the LEFT edge of a region
- */
 export default function Waveform({ audioUrl, scenes, onSceneJump, onSceneStartChange }) {
   const containerRef = useRef(null);
   const wsRef = useRef(null);
@@ -21,20 +12,19 @@ export default function Waveform({ audioUrl, scenes, onSceneJump, onSceneStartCh
   const [currentTime, setCurrentTime] = useState(0);
   const [totalTime, setTotalTime] = useState(0);
 
-  // Build wavesurfer once for this audio URL
   useEffect(() => {
     if (!containerRef.current) return;
     const regions = RegionsPlugin.create();
     const ws = WaveSurfer.create({
       container: containerRef.current,
-      waveColor: "rgba(255, 255, 255, 0.18)",
-      progressColor: "#CCFF00",
-      cursorColor: "#CCFF00",
+      waveColor: "rgba(255, 255, 255, 0.16)",
+      progressColor: "#F59E0B",
+      cursorColor: "#F59E0B",
       cursorWidth: 2,
-      height: 64,
+      height: 56,
       barWidth: 2,
       barGap: 2,
-      barRadius: 2,
+      barRadius: 1,
       normalize: true,
       url: audioUrl,
       plugins: [regions],
@@ -61,9 +51,9 @@ export default function Waveform({ audioUrl, scenes, onSceneJump, onSceneStartCh
     };
   }, [audioUrl]);
 
-  // Re-render regions whenever scenes change
   const scenesKey = useMemo(
-    () => scenes.map((s) => `${s.idx}:${s.start.toFixed(3)}:${s.end.toFixed(3)}`).join("|"),
+    () =>
+      scenes.map((s) => `${s.idx}:${s.start.toFixed(3)}:${s.end.toFixed(3)}`).join("|"),
     [scenes],
   );
 
@@ -78,7 +68,7 @@ export default function Waveform({ audioUrl, scenes, onSceneJump, onSceneStartCh
         end: s.end,
         drag: false,
         resize: true,
-        color: i % 2 === 0 ? "rgba(204, 255, 0, 0.10)" : "rgba(204, 255, 0, 0.05)",
+        color: i % 2 === 0 ? "rgba(245, 158, 11, 0.10)" : "rgba(245, 158, 11, 0.05)",
         content: `#${i + 1}`,
       });
       r.on("click", () => {
@@ -108,26 +98,43 @@ export default function Waveform({ audioUrl, scenes, onSceneJump, onSceneStartCh
   };
 
   return (
-    <div className="rounded-2xl glass p-4 space-y-3" data-testid="waveform-panel">
+    <div
+      className="border border-zinc-800 bg-[#141414] rounded-md p-4 space-y-3"
+      data-testid="waveform-panel"
+    >
       <div className="flex items-center gap-3">
         <button
           onClick={togglePlay}
           disabled={!ready}
-          className="w-9 h-9 rounded-full bg-[#CCFF00] text-black flex items-center justify-center hover:bg-[#D4FF33] disabled:opacity-40"
+          className="w-9 h-9 rounded-full bg-amber-500 text-black flex items-center justify-center hover:bg-amber-400 disabled:opacity-40"
           data-testid="waveform-play-button"
           type="button"
         >
           {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
         </button>
-        <div className="flex-1">
-          <div className="font-mono text-[11px] text-zinc-500 flex items-center justify-between">
-            <span data-testid="waveform-current-time">{fmt(currentTime)}</span>
-            <span className="text-zinc-600">drag the left edge of a region to nudge a scene start</span>
-            <span data-testid="waveform-total-time">{fmt(totalTime)}</span>
-          </div>
+        <div className="flex-1 flex items-center justify-between">
+          <span
+            className="font-mono text-[11px] text-amber-400 tabular-nums"
+            data-testid="waveform-current-time"
+          >
+            {fmt(currentTime)}
+          </span>
+          <span className="text-[10px] text-zinc-500 tracking-wider hidden sm:inline">
+            Drag the left edge of a region to nudge a scene start
+          </span>
+          <span
+            className="font-mono text-[11px] text-zinc-500 tabular-nums"
+            data-testid="waveform-total-time"
+          >
+            {fmt(totalTime)}
+          </span>
         </div>
       </div>
-      <div ref={containerRef} className="rounded-lg overflow-hidden" data-testid="waveform-container" />
+      <div
+        ref={containerRef}
+        className="rounded overflow-hidden"
+        data-testid="waveform-container"
+      />
     </div>
   );
 }

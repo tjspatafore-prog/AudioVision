@@ -63,6 +63,7 @@ class Scene(BaseModel):
     image_filename: Optional[str] = None  # backward-compat: first image
     image_filenames: List[str] = Field(default_factory=list)  # multi-image-per-scene
     image_status: str = "pending"  # pending, generating, completed, failed
+    style_override: Optional[str] = None  # per-scene style override (preset key)
 
 
 class Project(BaseModel):
@@ -76,6 +77,7 @@ class Project(BaseModel):
     custom_style: Optional[str] = None
     aspect_ratio: str = "16:9"
     resolution: str = "720p"  # "720p" or "1080p"
+    burn_subtitles: bool = True  # bake lyric text overlay into the MP4
     status: str = "created"  # created, transcribing, generating_images, rendering, completed, failed, cancelled
     progress: int = 0  # 0-100
     error_message: Optional[str] = None
@@ -101,6 +103,11 @@ class OverlayUpdate(BaseModel):
 class SceneUpdate(BaseModel):
     text: Optional[str] = None
     start: Optional[float] = None
+    style_override: Optional[str] = None
+
+
+class BurnUpdate(BaseModel):
+    burn_subtitles: bool
 
 
 # ---------- Helpers ----------
@@ -168,6 +175,7 @@ async def _run_render_subprocess(
     audio_duration: float,
     aspect_ratio: str,
     resolution: str = "720p",
+    burn_subtitles: bool = True,
 ) -> None:
     """Run video render in a subprocess so we can SIGTERM it on cancel."""
     payload = json.dumps({
@@ -178,6 +186,7 @@ async def _run_render_subprocess(
         "audio_duration": audio_duration,
         "aspect_ratio": aspect_ratio,
         "resolution": resolution,
+        "burn_subtitles": burn_subtitles,
     })
 
     runner_path = str(ROOT_DIR / "render_runner.py")
@@ -278,7 +287,9 @@ async def _run_pipeline(project_id: str) -> None:
                         )
                         out_path = str(pdir / out_name)
                         await generate_scene_image(
-                            scene.text, out_path, project.style, project.aspect_ratio,
+                            scene.text, out_path,
+                            scene.style_override or project.style,
+                            project.aspect_ratio,
                             custom_style=project.custom_style,
                             variation_idx=k,
                         )
@@ -337,6 +348,7 @@ async def _run_pipeline(project_id: str) -> None:
             project.audio_duration,
             project.aspect_ratio,
             project.resolution,
+            project.burn_subtitles,
         )
 
         srt_name = "subtitles.srt"
@@ -396,6 +408,7 @@ async def _render_only(project_id: str) -> None:
             project.audio_duration,
             project.aspect_ratio,
             project.resolution,
+            project.burn_subtitles,
         )
 
         srt_name = "subtitles.srt"
@@ -471,6 +484,7 @@ async def create_project(
     aspect_ratio: str = Form("16:9"),
     resolution: str = Form("720p"),
     custom_style: str = Form(""),
+    burn_subtitles: bool = Form(True),
 ):
     ext = Path(audio.filename or "").suffix.lower()
     if ext not in ALLOWED_AUDIO_EXT:
@@ -502,6 +516,7 @@ async def create_project(
         custom_style=custom,
         aspect_ratio=aspect_ratio,
         resolution=resolution,
+        burn_subtitles=bool(burn_subtitles),
     )
     await _save_project(project)
 
@@ -545,7 +560,9 @@ async def regenerate_scene_image(project_id: str, idx: int, image_idx: int = 0):
     out_path = str(pdir / out_name)
     try:
         await generate_scene_image(
-            scene.text, out_path, project.style, project.aspect_ratio,
+            scene.text, out_path,
+            scene.style_override or project.style,
+            project.aspect_ratio,
             custom_style=project.custom_style,
             variation_idx=k,
         )
@@ -575,6 +592,10 @@ async def update_scene(project_id: str, idx: int, body: SceneUpdate):
     scene = project.scenes[idx]
     if body.text is not None:
         scene.text = body.text.strip()
+    if body.style_override is not None:
+        # Empty string clears the override; otherwise store it
+        v = body.style_override.strip()
+        scene.style_override = v or None
     if body.start is not None:
         new_start = max(0.0, float(body.start))
         if new_start >= scene.end:
@@ -597,6 +618,14 @@ async def update_overlay(project_id: str, body: OverlayUpdate):
     for key, value in body.model_dump(exclude_none=True).items():
         overlay[key] = value
     project.overlay_style = overlay
+    await _save_project(project)
+    return project
+
+
+@api_router.put("/projects/{project_id}/burn-subtitles", response_model=Project)
+async def update_burn_subtitles(project_id: str, body: BurnUpdate):
+    project = await _get_project(project_id)
+    project.burn_subtitles = bool(body.burn_subtitles)
     await _save_project(project)
     return project
 

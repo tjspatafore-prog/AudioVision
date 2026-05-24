@@ -1,35 +1,22 @@
 import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "sonner";
-import AppShell from "@/components/AppShell";
-import UploadPage from "@/pages/UploadPage";
-import ProgressPage from "@/pages/ProgressPage";
-import EditorPage from "@/pages/EditorPage";
-import HistoryPage from "@/pages/HistoryPage";
+import AppHeader from "@/components/AppHeader";
+import Dashboard from "@/pages/Dashboard";
+import NewProject from "@/pages/NewProject";
+import Editor from "@/pages/Editor";
 
 function App() {
   return (
     <div className="App">
       <BrowserRouter>
-        <AppShell>
-          <Routes>
-            <Route path="/" element={<UploadPage />} />
-            <Route path="/projects" element={<HistoryPage />} />
-            <Route path="/projects/:projectId" element={<ProgressPage />} />
-            <Route path="/projects/:projectId/editor" element={<EditorPage />} />
-          </Routes>
-        </AppShell>
-        <Toaster
-          theme="dark"
-          position="bottom-right"
-          toastOptions={{
-            style: {
-              background: "#121212",
-              border: "1px solid rgba(255,255,255,0.08)",
-              color: "#FAFAFA",
-            },
-          }}
-        />
+        <AppHeader />
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/new" element={<NewProject />} />
+          <Route path="/editor/:id" element={<Editor />} />
+        </Routes>
+        <Toaster theme="dark" position="bottom-right" richColors />
       </BrowserRouter>
     </div>
   );
