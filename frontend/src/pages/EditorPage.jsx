@@ -9,15 +9,20 @@ import {
   ArrowLeft,
   Sparkles,
   Square,
+  Share2,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   api,
+  audioUrl,
   fileUrl,
   videoUrl,
   downloadVideoUrl,
   downloadSrtUrl,
+  teaserUrl,
 } from "@/lib/api";
+import Waveform from "@/components/Waveform";
 
 const POSITIONS = [
   { v: "top", label: "Top" },
@@ -40,7 +45,9 @@ export default function EditorPage() {
         const r = await api.get(`/projects/${projectId}`);
         if (!alive) return;
         setProject(r.data);
-        const stillRunning = ["transcribing", "generating_images", "rendering"].includes(r.data.status);
+        const stillRunning =
+          ["transcribing", "generating_images", "rendering"].includes(r.data.status) ||
+          r.data.teaser_status === "generating";
         if (stillRunning) timer = setTimeout(tick, 2500);
       } catch {
         toast.error("Could not load project");
@@ -101,6 +108,25 @@ export default function EditorPage() {
       setProject(r.data);
     } catch (e) {
       toast.error(e.response?.data?.detail || "Invalid timestamp");
+    }
+  };
+
+  const scrollToScene = (idx) => {
+    const el = document.querySelector(`[data-testid="scene-card-${idx}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("ring-2", "ring-[#CCFF00]");
+      setTimeout(() => el.classList.remove("ring-2", "ring-[#CCFF00]"), 1500);
+    }
+  };
+
+  const startTeaser = async () => {
+    try {
+      const r = await api.post(`/projects/${projectId}/teaser`);
+      setProject(r.data);
+      toast.success("Building 15s teaser clips...");
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Could not start teaser");
     }
   };
 
@@ -217,6 +243,84 @@ export default function EditorPage() {
             >
               <FileText className="w-4 h-4" /> SRT
             </button>
+          </div>
+
+          {/* Waveform with draggable scene markers */}
+          {project.audio_filename && (
+            <Waveform
+              audioUrl={audioUrl(project.id)}
+              scenes={project.scenes}
+              onSceneJump={(idx) => scrollToScene(idx)}
+              onSceneStartChange={(idx, start) => updateSceneStart(idx, start)}
+            />
+          )}
+
+          {/* Teaser panel */}
+          <div className="glass rounded-2xl p-6 space-y-4" data-testid="teaser-panel">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="font-display text-lg font-medium flex items-center gap-2">
+                  <Share2 className="w-4 h-4 text-[#CCFF00]" /> Share to social
+                </div>
+                <div className="text-xs text-zinc-500 mt-1">
+                  Auto-finds the loudest 15s and re-cuts it for Shorts & feeds
+                </div>
+              </div>
+              <button
+                onClick={startTeaser}
+                disabled={
+                  !project.video_filename ||
+                  project.teaser_status === "generating"
+                }
+                data-testid="generate-teaser-button"
+                className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 px-4 py-2.5 rounded-xl text-sm font-medium"
+              >
+                {project.teaser_status === "generating" ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Cutting…
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    {project.teaser_status === "completed" ? "Re-generate" : "Generate teasers"}
+                  </>
+                )}
+              </button>
+            </div>
+
+            {project.teaser_status === "completed" && (
+              <div className="grid grid-cols-2 gap-3">
+                {["9:16", "1:1"].map((ratio) => (
+                  <a
+                    key={ratio}
+                    href={teaserUrl(projectId, ratio)}
+                    download={`${project.name}_teaser_${ratio}.mp4`}
+                    data-testid={`download-teaser-${ratio.replace(":", "-")}`}
+                    className="rounded-xl border border-white/10 hover:border-[#CCFF00]/50 bg-white/[0.02] p-4 transition-colors flex items-center gap-3"
+                  >
+                    <div
+                      className="rounded-md bg-[#CCFF00]/15 border border-[#CCFF00]/30"
+                      style={{
+                        width: ratio === "9:16" ? 24 : 32,
+                        height: 32,
+                      }}
+                    />
+                    <div className="min-w-0">
+                      <div className="font-medium text-sm">{ratio} teaser</div>
+                      <div className="text-[11px] text-zinc-500 flex items-center gap-1 mt-0.5">
+                        <Download className="w-3 h-3" /> 15s MP4
+                      </div>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {project.teaser_status === "failed" && project.teaser_error && (
+              <div className="text-xs text-[#FF6666]">
+                {project.teaser_error}
+              </div>
+            )}
           </div>
 
           {/* Overlay controls */}

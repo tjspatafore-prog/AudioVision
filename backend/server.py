@@ -28,6 +28,7 @@ from ai_services import (
     group_segments_into_phrases,
     transcribe_audio,
 )
+from teaser_engine import render_teaser
 
 STORAGE_DIR = ROOT_DIR / "storage"
 STORAGE_DIR.mkdir(exist_ok=True)
@@ -59,7 +60,8 @@ class Scene(BaseModel):
     start: float
     end: float
     text: str
-    image_filename: Optional[str] = None
+    image_filename: Optional[str] = None  # backward-compat: first image
+    image_filenames: List[str] = Field(default_factory=list)  # multi-image-per-scene
     image_status: str = "pending"  # pending, generating, completed, failed
 
 
@@ -69,9 +71,11 @@ class Project(BaseModel):
     audio_filename: str
     audio_duration: float = 0.0
     phrase_grouping: int = 1
+    images_per_scene: int = 1  # 1, 2 or 3
     style: str = "cinematic"
     custom_style: Optional[str] = None
     aspect_ratio: str = "16:9"
+    resolution: str = "720p"  # "720p" or "1080p"
     status: str = "created"  # created, transcribing, generating_images, rendering, completed, failed, cancelled
     progress: int = 0  # 0-100
     error_message: Optional[str] = None
@@ -79,6 +83,9 @@ class Project(BaseModel):
     overlay_style: Dict[str, Any] = Field(default_factory=lambda: dict(DEFAULT_OVERLAY))
     video_filename: Optional[str] = None
     srt_filename: Optional[str] = None
+    teaser_status: str = "none"  # none, generating, completed, failed
+    teaser_files: Dict[str, str] = Field(default_factory=dict)  # {"9:16": "teaser_9_16.mp4", ...}
+    teaser_error: Optional[str] = None
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
@@ -157,6 +164,7 @@ async def _run_render_subprocess(
     overlay_style: Dict[str, Any],
     audio_duration: float,
     aspect_ratio: str,
+    resolution: str = "720p",
 ) -> None:
     """Run video render in a subprocess so we can SIGTERM it on cancel."""
     payload = json.dumps({
@@ -166,6 +174,7 @@ async def _run_render_subprocess(
         "overlay_style": overlay_style,
         "audio_duration": audio_duration,
         "aspect_ratio": aspect_ratio,
+        "resolution": resolution,
     })
 
     runner_path = str(ROOT_DIR / "render_runner.py")
@@ -256,18 +265,32 @@ async def _run_pipeline(project_id: str) -> None:
             async with sem:
                 if await _is_cancelled(project_id):
                     return
+                n_imgs = max(1, min(3, project.images_per_scene))
+                filenames: List[str] = []
                 try:
-                    out_name = f"scene_{scene.idx:04d}.png"
-                    out_path = str(pdir / out_name)
-                    await generate_scene_image(
-                        scene.text, out_path, project.style, project.aspect_ratio,
-                        custom_style=project.custom_style,
-                    )
-                    scene.image_filename = out_name
+                    for k in range(n_imgs):
+                        out_name = (
+                            f"scene_{scene.idx:04d}.png" if k == 0
+                            else f"scene_{scene.idx:04d}_{k}.png"
+                        )
+                        out_path = str(pdir / out_name)
+                        await generate_scene_image(
+                            scene.text, out_path, project.style, project.aspect_ratio,
+                            custom_style=project.custom_style,
+                            variation_idx=k,
+                        )
+                        filenames.append(out_name)
+                    scene.image_filenames = filenames
+                    scene.image_filename = filenames[0]
                     scene.image_status = "completed"
                 except Exception as exc:
                     logger.exception("Image gen failed for scene %d: %s", scene.idx, exc)
-                    scene.image_status = "failed"
+                    if filenames:
+                        scene.image_filenames = filenames
+                        scene.image_filename = filenames[0]
+                        scene.image_status = "completed"
+                    else:
+                        scene.image_status = "failed"
             completed_count["n"] += 1
             progress = 20 + int(60 * completed_count["n"] / max(1, len(scenes)))
             await _update_fields(
@@ -288,12 +311,13 @@ async def _run_pipeline(project_id: str) -> None:
         project = await _get_project(project_id)
         scenes_for_render = []
         for s in project.scenes:
-            if s.image_filename:
+            paths = [str(pdir / f) for f in (s.image_filenames or ([s.image_filename] if s.image_filename else []))]
+            if paths:
                 scenes_for_render.append({
                     "start": s.start,
                     "end": s.end,
                     "text": s.text,
-                    "image_path": str(pdir / s.image_filename),
+                    "image_paths": paths,
                 })
 
         video_name = "music_video.mp4"
@@ -306,6 +330,7 @@ async def _run_pipeline(project_id: str) -> None:
             project.overlay_style,
             project.audio_duration,
             project.aspect_ratio,
+            project.resolution,
         )
 
         srt_name = "subtitles.srt"
@@ -342,12 +367,13 @@ async def _render_only(project_id: str) -> None:
 
         scenes_for_render = []
         for s in project.scenes:
-            if s.image_filename:
+            paths = [str(pdir / f) for f in (s.image_filenames or ([s.image_filename] if s.image_filename else []))]
+            if paths:
                 scenes_for_render.append({
                     "start": s.start,
                     "end": s.end,
                     "text": s.text,
-                    "image_path": str(pdir / s.image_filename),
+                    "image_paths": paths,
                 })
 
         if not scenes_for_render:
@@ -363,6 +389,7 @@ async def _render_only(project_id: str) -> None:
             project.overlay_style,
             project.audio_duration,
             project.aspect_ratio,
+            project.resolution,
         )
 
         srt_name = "subtitles.srt"
@@ -433,8 +460,10 @@ async def create_project(
     audio: UploadFile = File(...),
     name: str = Form(...),
     phrase_grouping: int = Form(1),
+    images_per_scene: int = Form(1),
     style: str = Form("cinematic"),
     aspect_ratio: str = Form("16:9"),
+    resolution: str = Form("720p"),
     custom_style: str = Form(""),
 ):
     ext = Path(audio.filename or "").suffix.lower()
@@ -443,6 +472,8 @@ async def create_project(
 
     if aspect_ratio not in ("16:9", "9:16"):
         aspect_ratio = "16:9"
+    if resolution not in ("720p", "1080p"):
+        resolution = "720p"
 
     custom = custom_style.strip() if custom_style else None
     if style == "other" and not custom:
@@ -460,9 +491,11 @@ async def create_project(
         name=name,
         audio_filename=audio_filename,
         phrase_grouping=max(1, min(2, int(phrase_grouping))),
+        images_per_scene=max(1, min(3, int(images_per_scene))),
         style=style,
         custom_style=custom,
         aspect_ratio=aspect_ratio,
+        resolution=resolution,
     )
     await _save_project(project)
 
@@ -585,6 +618,77 @@ async def download_video(project_id: str):
         media_type="video/mp4",
         filename=f"{project.name}.mp4",
     )
+
+
+# ---------- Teaser ----------
+async def _generate_teasers(project_id: str) -> None:
+    try:
+        project = await _get_project(project_id)
+        pdir = _project_dir(project_id)
+        if not project.video_filename:
+            raise RuntimeError("Render the main video first")
+        source = str(pdir / project.video_filename)
+        audio_path = str(pdir / project.audio_filename)
+        out_files: Dict[str, str] = {}
+        for ratio, fname in (("9:16", "teaser_9_16.mp4"), ("1:1", "teaser_1_1.mp4")):
+            out_path = str(pdir / fname)
+            await asyncio.to_thread(render_teaser, source, audio_path, out_path, ratio)
+            out_files[ratio] = fname
+        await _update_fields(project_id, teaser_status="completed", teaser_files=out_files, teaser_error=None)
+        logger.info("[%s] Teasers generated", project_id)
+    except Exception as exc:
+        logger.exception("Teaser generation failed for %s", project_id)
+        await _update_fields(project_id, teaser_status="failed", teaser_error=str(exc))
+
+
+@api_router.post("/projects/{project_id}/teaser", response_model=Project)
+async def trigger_teaser(project_id: str, background_tasks: BackgroundTasks):
+    project = await _get_project(project_id)
+    if not project.video_filename:
+        raise HTTPException(409, "Main video must be rendered first")
+    if project.teaser_status == "generating":
+        raise HTTPException(409, "Teaser generation already in progress")
+    await _update_fields(project_id, teaser_status="generating", teaser_error=None)
+    background_tasks.add_task(_generate_teasers, project_id)
+    return await _get_project(project_id)
+
+
+@api_router.get("/projects/{project_id}/teaser/{ratio}")
+async def download_teaser(project_id: str, ratio: str):
+    if ratio not in ("9-16", "1-1"):
+        raise HTTPException(400, "ratio must be '9-16' or '1-1'")
+    key = "9:16" if ratio == "9-16" else "1:1"
+    project = await _get_project(project_id)
+    fname = project.teaser_files.get(key)
+    if not fname:
+        raise HTTPException(404, "Teaser not yet generated")
+    path = STORAGE_DIR / project_id / fname
+    return FileResponse(
+        path,
+        media_type="video/mp4",
+        filename=f"{project.name}_teaser_{ratio}.mp4",
+    )
+
+
+@api_router.get("/projects/{project_id}/audio")
+async def download_audio(project_id: str):
+    """Serve the original audio file (used by frontend waveform)."""
+    project = await _get_project(project_id)
+    path = STORAGE_DIR / project_id / project.audio_filename
+    if not path.exists():
+        raise HTTPException(404, "Audio not found")
+    # Sniff a basic mime
+    ext = path.suffix.lower()
+    mime = {
+        ".mp3": "audio/mpeg",
+        ".wav": "audio/wav",
+        ".m4a": "audio/mp4",
+        ".mp4": "audio/mp4",
+        ".mpga": "audio/mpeg",
+        ".mpeg": "audio/mpeg",
+        ".webm": "audio/webm",
+    }.get(ext, "application/octet-stream")
+    return FileResponse(path, media_type=mime)
 
 
 @api_router.get("/files/{project_id}/{filename}")

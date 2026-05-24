@@ -22,7 +22,9 @@ export default function UploadPage() {
   const [file, setFile] = useState(null);
   const [name, setName] = useState("");
   const [phraseGrouping, setPhraseGrouping] = useState(1);
+  const [imagesPerScene, setImagesPerScene] = useState(1);
   const [aspectRatio, setAspectRatio] = useState("16:9");
+  const [resolution, setResolution] = useState("720p");
   const [style, setStyle] = useState("cinematic");
   const [customStyle, setCustomStyle] = useState("");
   const [presets, setPresets] = useState([]);
@@ -62,8 +64,10 @@ export default function UploadPage() {
       form.append("audio", file);
       form.append("name", name.trim());
       form.append("phrase_grouping", String(phraseGrouping));
+      form.append("images_per_scene", String(imagesPerScene));
       form.append("style", style);
       form.append("aspect_ratio", aspectRatio);
+      form.append("resolution", resolution);
       if (customStyle) form.append("custom_style", customStyle);
       const res = await api.post("/projects", form);
       toast.success("Project created — generating...");
@@ -220,6 +224,54 @@ export default function UploadPage() {
                   {a.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="eyebrow block mb-3">Resolution</label>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { v: "720p", label: "720p · Fast" },
+                { v: "1080p", label: "1080p · HD" },
+              ].map((r) => (
+                <button
+                  key={r.v}
+                  type="button"
+                  onClick={() => setResolution(r.v)}
+                  data-testid={`resolution-${r.v}`}
+                  className={`px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+                    resolution === r.v
+                      ? "bg-[#CCFF00] text-black"
+                      : "bg-white/5 text-zinc-300 hover:bg-white/10"
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="eyebrow block mb-3">Images per scene</label>
+            <div className="grid grid-cols-3 gap-2">
+              {[1, 2, 3].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setImagesPerScene(n)}
+                  data-testid={`images-per-scene-${n}`}
+                  className={`px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+                    imagesPerScene === n
+                      ? "bg-[#CCFF00] text-black"
+                      : "bg-white/5 text-zinc-300 hover:bg-white/10"
+                  }`}
+                >
+                  {n} {n === 1 ? "image" : "images"}
+                </button>
+              ))}
+            </div>
+            <div className="text-[11px] text-zinc-500 mt-2">
+              More images = more variety + longer generation time
             </div>
           </div>
 

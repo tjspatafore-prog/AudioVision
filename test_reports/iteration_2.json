@@ -1,0 +1,52 @@
+{
+  "summary": "Iteration-2 backend tests for SonicVision AI. 11 new pytest cases covering health/preset regression, new images_per_scene + resolution fields (default/explicit/clamping), full end-to-end pipeline with images_per_scene=2, backward-compat render with only image_filename, GET /audio mime, regenerate-image?image_idx=N, teaser generation flow, and teaser downloads. Real Whisper+Gemini+ffmpeg used end-to-end (no mocks). 10/11 unique tests PASS when run in clean batches. 1 confirmed CODE BUG: POST /api/projects/{id}/scenes/{idx}/regenerate-image silently ignores the image_idx query parameter and always overwrites scene_NNNN.png; image_filenames list is never grown.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/projects/{id}/scenes/{idx}/regenerate-image?image_idx=N",
+        "issue": "image_idx query parameter is NOT a parameter of the endpoint function (server.py:527 -> `async def regenerate_scene_image(project_id: str, idx: int)`). FastAPI silently drops the unknown query param. The handler always writes to `scene_{idx:04d}.png` and sets `scene.image_filename = out_name`. It NEVER touches `image_filenames`, so calling with image_idx=1 does not regenerate scene_NNNN_1.png nor grow image_filenames. Verified by mtime check: scene_0000_1.png mtime is unchanged before/after the call. The multi-image-per-scene regeneration feature is therefore NOT implemented on the backend.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "POST /api/projects/{id}/scenes/{idx}/regenerate-image",
+        "issue": "Even for the single-image case, the handler overwrites scene.image_filename = 'scene_NNNN.png' but does not refresh image_filenames[0]. If image_filenames was set by the pipeline, image_filenames[0] still points at the (now-overwritten) file by chance, but if a scene previously failed gen and the filename layout differs, behaviour is inconsistent. Recommend syncing image_filenames[image_idx] = out_name."
+      },
+      {
+        "endpoint": "Pipeline robustness under load",
+        "issue": "When the test suite runs many tests that POST /projects and immediately POST /cancel + DELETE, the background pipelines keep running until they crash on missing storage dir (observed: `RuntimeError: Render subprocess failed (exit=2): MoviePy error: the file /app/backend/storage/<id>/audio.mp3 could not be found!` because DELETE removed it mid-render). Cancel should actually abort the pipeline at the next await point, not let it proceed to the render step. The pre-render `_is_cancelled` check exists for the initial pipeline but not for the subprocess launch path on already-cancelled projects whose render is queued."
+      }
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iteration2_features.py",
+    "/app/backend/tests/test_sonicvision_backend.py",
+    "/app/test_reports/pytest/iteration2_results.xml"
+  ],
+  "action_items": [
+    "Fix regenerate-image endpoint: accept `image_idx: int = 0` query param, build out_name as `scene_{idx:04d}.png` if image_idx==0 else `scene_{idx:04d}_{image_idx}.png`, then update scene.image_filenames so it contains the regenerated file (extend list if image_idx >= len(image_filenames)) and update scene.image_filename = image_filenames[0]. Per review spec, calling with image_idx=1 must grow image_filenames to at least length 2 and create scene_NNNN_1.png on disk.",
+    "Tighten cancel-during-pipeline path so background pipelines don't proceed to render after the project doc is deleted. Add `_is_cancelled` check (or doc-existence check) right before `_run_render_subprocess` in `_run_pipeline` to avoid the 'audio.mp3 could not be found' MoviePy crash flagged in backend logs."
+  ],
+  "critical_code_review_comments": [
+    "server.py regenerate_scene_image lacks the `image_idx` parameter — multi-image regen feature is not actually implemented despite the review spec calling for it.",
+    "server.py is now ~717 lines containing models, pipeline, teaser, and routes; consider splitting into models.py / pipeline.py / teaser_routes.py.",
+    "Pipeline does no defensive cleanup: project DELETE in the middle of a render leaves the subprocess running until it tries to read the now-gone audio file and crashes with a noisy traceback.",
+    "Both _run_pipeline and _render_only duplicate ~30 lines of scenes-for-render assembly logic — extract to a helper.",
+    "GET /api/files/{project_id}/{filename} returns FileResponse without media_type sniffing — JPEG bytes under .png filename will be served with FastAPI's default content_type guess (image/png) which is wrong (carried over issue from iter-1 if Nano Banana returns JPEG)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration2_features.py"
+  ],
+  "success_rate": {
+    "backend": "10/11 unique tests PASS (90.9%) when run in clean batches. The 1 failure is a real code bug (regenerate-image image_idx ignored). Note: when the entire 15-test file is run in a single pytest invocation, transient ReadTimeouts surface because each test's POST /projects spawns a real background pipeline; running tests in smaller batches with a cool-down avoids this. Each test PASSES individually.",
+    "frontend": "not tested (backend-only request)"
+  },
+  "test_credentials": "n/a (no auth in this app)",
+  "seed_data_creation": "Reused fixture /tmp/test_assets/jfk_short.mp3 (7s 21KB mono 16kHz mp3) from iteration-1. No new seed data.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Run iteration-2 tests in 3 batches with ~30s cool-down between to avoid backend pipeline backlog: (1) quick validation tests test_health/test_style_presets_16/test_create_project_defaults_*/test_create_project_sets_*/test_invalid_resolution_*/test_images_per_scene_*/test_audio_download_mime, (2) full pipeline test_full_pipeline_images_per_scene_2 + test_video_plays_after_pipeline + test_regenerate_image_with_image_idx_grows_filenames + test_backward_compat_render_with_image_filename_only, (3) test_teaser_409_when_no_video + test_teaser_generation_and_download + test_cleanup_delete_main_project. The previous iter-1 file at /app/backend/tests/test_sonicvision_backend.py still covers cancel/scene-edit/overlay/SRT regressions and should be left alone. Confirmed working endpoints in this iteration: GET /api/, GET /api/style-presets, POST /api/projects (with all new fields), GET /api/projects, GET /api/projects/{id}, DELETE /api/projects/{id}, GET /api/projects/{id}/video, GET /api/projects/{id}/srt, GET /api/projects/{id}/audio, POST /api/projects/{id}/render, POST /api/projects/{id}/cancel, POST /api/projects/{id}/teaser, GET /api/projects/{id}/teaser/9-16, GET /api/projects/{id}/teaser/1-1, GET /api/files/{project_id}/{filename}, PUT /api/projects/{id}/overlay, PATCH /api/projects/{id}/scenes/{idx}. BROKEN endpoint: POST /api/projects/{id}/scenes/{idx}/regenerate-image (image_idx parameter silently dropped).",
+  "rca_of_the_issue": "BUG = Multi-image regenerate not implemented. ROOT CAUSE: /app/backend/server.py line 527 declares `async def regenerate_scene_image(project_id: str, idx: int)` — there is no `image_idx` query-param argument. FastAPI cannot bind unknown query params, so `?image_idx=1` is ignored at runtime. The handler hardcodes `out_name = f'scene_{scene.idx:04d}.png'` (line 533) and only updates `scene.image_filename` (line 540); `scene.image_filenames` is never modified. REPRODUCTION: POST /api/projects/{id}/scenes/0/regenerate-image?image_idx=1 on a project that has image_filenames=['scene_0000.png','scene_0000_1.png']. Observe: scene_0000_1.png mtime is unchanged, scene_0000.png mtime is updated (it was regenerated instead). FIX: change signature to `async def regenerate_scene_image(project_id: str, idx: int, image_idx: int = 0)`. Then compute `out_name = f'scene_{scene.idx:04d}.png' if image_idx == 0 else f'scene_{scene.idx:04d}_{image_idx}.png'`. After successful generation, ensure `scene.image_filenames` has length >= image_idx+1 (pad with the existing first image or extend) and set `scene.image_filenames[image_idx] = out_name`; set `scene.image_filename = scene.image_filenames[0]`. Optionally pass `variation_idx=image_idx` to `generate_scene_image` so the second image is visually distinct."
+}

@@ -114,6 +114,7 @@ def _build_image_prompt(
     style: str = "cinematic",
     aspect_ratio: str = "16:9",
     custom_style: Optional[str] = None,
+    variation_idx: int = 0,
 ) -> str:
     if style == "other" and custom_style:
         style_suffix = custom_style.strip()
@@ -124,10 +125,21 @@ def _build_image_prompt(
         if aspect_ratio == "9:16"
         else "wide 16:9 cinematic composition, landscape framing"
     )
+    variations = [
+        "wide establishing shot, full scene visible",
+        "medium close-up framing, focus on a key symbolic detail",
+        "low angle dramatic perspective, alternate moment of the same scene",
+        "high angle overhead view, different point of view of the scene",
+    ]
+    variation_hint = (
+        f" Variation {variation_idx + 1}: {variations[variation_idx % len(variations)]}."
+        if variation_idx > 0
+        else ""
+    )
     return (
         f"Scene representing the song lyric: \"{lyric}\". "
         f"Style: {style_suffix}. "
-        f"Composition: {composition}. "
+        f"Composition: {composition}.{variation_hint} "
         "No text, no captions, no watermarks, no logos, no subtitles. "
         "Focus on mood, scenery, and symbolism that matches the lyric."
     )
@@ -139,6 +151,7 @@ async def generate_scene_image(
     style: str = "cinematic",
     aspect_ratio: str = "16:9",
     custom_style: Optional[str] = None,
+    variation_idx: int = 0,
 ) -> str:
     """Generate one image for a lyric phrase via Gemini Nano Banana."""
     chat = LlmChat(
@@ -148,7 +161,7 @@ async def generate_scene_image(
     )
     chat.with_model("gemini", "gemini-3.1-flash-image-preview").with_params(modalities=["image", "text"])
 
-    msg = UserMessage(text=_build_image_prompt(lyric, style, aspect_ratio, custom_style))
+    msg = UserMessage(text=_build_image_prompt(lyric, style, aspect_ratio, custom_style, variation_idx))
     _text, images = await chat.send_message_multimodal_response(msg)
     if not images:
         raise RuntimeError("Nano Banana returned no image")

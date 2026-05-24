@@ -16,3 +16,9 @@ export const downloadVideoUrl = (projectId) =>
 
 export const downloadSrtUrl = (projectId) =>
   `${API}/projects/${projectId}/srt`;
+
+export const audioUrl = (projectId) =>
+  `${API}/projects/${projectId}/audio`;
+
+export const teaserUrl = (projectId, ratio /* "9:16" | "1:1" */) =>
+  `${API}/projects/${projectId}/teaser/${ratio.replace(":", "-")}`;

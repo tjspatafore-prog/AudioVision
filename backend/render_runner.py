@@ -11,7 +11,6 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).parent
 sys.path.insert(0, str(ROOT_DIR))
 
-# Become process group leader so killpg() in the parent kills us + ffmpeg children
 try:
     os.setpgrp()
 except Exception:
@@ -29,6 +28,7 @@ def main() -> int:
         overlay_style=payload["overlay_style"],
         audio_duration=payload["audio_duration"],
         aspect_ratio=payload.get("aspect_ratio", "16:9"),
+        resolution=payload.get("resolution", "720p"),
     )
     return 0
 

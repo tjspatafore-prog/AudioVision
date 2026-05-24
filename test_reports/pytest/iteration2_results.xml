@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="5" skipped="4" tests="15" time="225.754" timestamp="2026-05-24T05:59:57.991143+00:00" hostname="agent-env-ab0040ed-7381-40e8-a2e2-147c7eb6fbaf"><testcase classname="backend.tests.test_iteration2_features" name="test_health" time="0.116" /><testcase classname="backend.tests.test_iteration2_features" name="test_style_presets_16" time="0.097" /><testcase classname="backend.tests.test_iteration2_features" name="test_create_project_defaults_images_per_scene_and_resolution" time="0.319" /><testcase classname="backend.tests.test_iteration2_features" name="test_create_project_sets_images_per_scene_2_and_1080p" time="0.442" /><testcase classname="backend.tests.test_iteration2_features" name="test_invalid_resolution_coerced_to_720p" time="0.310" /><testcase classname="backend.tests.test_iteration2_features" name="test_images_per_scene_99_clamped_to_3" time="15.285"><failure message="requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=15)">E   TimeoutError: The read operation timed out
+
+The above exception was the direct cause of the following exception:
+E   urllib3.exceptions.ReadTimeoutError: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=15)
+
+During handling of the above exception, another exception occurred:
+E   requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=15)</failure></testcase><testcase classname="backend.tests.test_iteration2_features" name="test_images_per_scene_0_clamped_to_1" time="19.041"><failure message="requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=15)">E   TimeoutError: The read operation timed out
+
+The above exception was the direct cause of the following exception:
+E   urllib3.exceptions.ReadTimeoutError: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=15)
+
+During handling of the above exception, another exception occurred:
+E   requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=15)</failure></testcase><testcase classname="backend.tests.test_iteration2_features" name="test_audio_download_mime" time="60.128"><failure message="requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=60)">E   TimeoutError: The read operation timed out
+
+The above exception was the direct cause of the following exception:
+E   urllib3.exceptions.ReadTimeoutError: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=60)
+
+During handling of the above exception, another exception occurred:
+E   requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=60)</failure></testcase><testcase classname="backend.tests.test_iteration2_features" name="test_full_pipeline_images_per_scene_2" time="92.300"><failure message="requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=30)">E   TimeoutError: The read operation timed out
+
+The above exception was the direct cause of the following exception:
+E   urllib3.exceptions.ReadTimeoutError: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=30)
+
+During handling of the above exception, another exception occurred:
+E   requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=30)</failure></testcase><testcase classname="backend.tests.test_iteration2_features" name="test_video_plays_after_pipeline" time="0.000"><skipped type="pytest.skip" message="pipeline did not complete">/app/backend/tests/test_iteration2_features.py:218: pipeline did not complete</skipped></testcase><testcase classname="backend.tests.test_iteration2_features" name="test_backward_compat_render_with_image_filename_only" time="0.000"><skipped type="pytest.skip" message="pipeline did not complete">/app/backend/tests/test_iteration2_features.py:239: pipeline did not complete</skipped></testcase><testcase classname="backend.tests.test_iteration2_features" name="test_regenerate_image_with_image_idx_grows_filenames" time="0.000"><skipped type="pytest.skip" message="pipeline did not complete">/app/backend/tests/test_iteration2_features.py:277: pipeline did not complete</skipped></testcase><testcase classname="backend.tests.test_iteration2_features" name="test_teaser_409_when_no_video" time="22.313" /><testcase classname="backend.tests.test_iteration2_features" name="test_teaser_generation_and_download" time="0.000"><skipped type="pytest.skip" message="pipeline did not complete">/app/backend/tests/test_iteration2_features.py:330: pipeline did not complete</skipped></testcase><testcase classname="backend.tests.test_iteration2_features" name="test_cleanup_delete_main_project" time="15.315"><failure message="requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=15)">E   TimeoutError: The read operation timed out
+
+The above exception was the direct cause of the following exception:
+E   urllib3.exceptions.ReadTimeoutError: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=15)
+
+During handling of the above exception, another exception occurred:
+E   requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='audio-visual-26.preview.emergentagent.com', port=443): Read timed out. (read timeout=15)</failure></testcase></testsuite></testsuites>
