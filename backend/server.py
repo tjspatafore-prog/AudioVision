@@ -223,6 +223,9 @@ async def _run_pipeline(project_id: str) -> None:
         await _update_fields(project_id, status="transcribing", progress=5)
         logger.info("[%s] Transcribing...", project_id)
         result = await transcribe_audio(audio_path)
+        if await _is_cancelled(project_id):
+            logger.info("[%s] Cancelled during transcription", project_id)
+            return
         duration = result["duration"]
         scenes_data = group_segments_into_phrases(
             result["segments"], project.phrase_grouping, duration

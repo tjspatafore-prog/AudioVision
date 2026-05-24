@@ -1,10 +1,12 @@
 """AI services: OpenAI Whisper STT and Gemini Nano Banana image generation."""
 import base64
+import io
 import os
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from PIL import Image
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 from emergentintegrations.llm.openai import OpenAISpeechToText
 
@@ -152,8 +154,15 @@ async def generate_scene_image(
         raise RuntimeError("Nano Banana returned no image")
     image_bytes = base64.b64decode(images[0]["data"])
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "wb") as f:
-        f.write(image_bytes)
+    # Normalize to PNG regardless of upstream format (JPEG/PNG/WebP)
+    try:
+        img = Image.open(io.BytesIO(image_bytes))
+        if img.mode != "RGB":
+            img = img.convert("RGB")
+        img.save(out_path, "PNG", optimize=True)
+    except Exception:
+        with open(out_path, "wb") as f:
+            f.write(image_bytes)
     return out_path
 
 
