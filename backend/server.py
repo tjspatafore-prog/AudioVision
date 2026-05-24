@@ -132,8 +132,11 @@ _render_processes: Dict[str, asyncio.subprocess.Process] = {}
 
 
 async def _is_cancelled(project_id: str) -> bool:
+    """Returns True if the project status is 'cancelled' OR the project no longer exists."""
     doc = await db.projects.find_one({"id": project_id}, {"_id": 0, "status": 1})
-    return bool(doc and doc.get("status") == "cancelled")
+    if doc is None:
+        return True
+    return doc.get("status") == "cancelled"
 
 
 def _force_kill_pgid(pid: int) -> None:
@@ -306,6 +309,9 @@ async def _run_pipeline(project_id: str) -> None:
             return
 
         # Render video
+        if await _is_cancelled(project_id):
+            logger.info("[%s] Cancelled before render", project_id)
+            return
         await _update_fields(project_id, status="rendering", progress=85)
         logger.info("[%s] Rendering video...", project_id)
         project = await _get_project(project_id)
@@ -524,20 +530,31 @@ async def delete_project(project_id: str):
 
 
 @api_router.post("/projects/{project_id}/scenes/{idx}/regenerate-image", response_model=Project)
-async def regenerate_scene_image(project_id: str, idx: int):
+async def regenerate_scene_image(project_id: str, idx: int, image_idx: int = 0):
+    """Regenerate one image for a scene. `image_idx` picks which one (0 default)."""
     project = await _get_project(project_id)
     pdir = _project_dir(project_id)
     if idx < 0 or idx >= len(project.scenes):
         raise HTTPException(404, "Scene not found")
     scene = project.scenes[idx]
-    out_name = f"scene_{scene.idx:04d}.png"
+    k = max(0, min(2, int(image_idx)))
+    out_name = (
+        f"scene_{scene.idx:04d}.png" if k == 0
+        else f"scene_{scene.idx:04d}_{k}.png"
+    )
     out_path = str(pdir / out_name)
     try:
         await generate_scene_image(
             scene.text, out_path, project.style, project.aspect_ratio,
             custom_style=project.custom_style,
+            variation_idx=k,
         )
-        scene.image_filename = out_name
+        files = list(scene.image_filenames or ([scene.image_filename] if scene.image_filename else []))
+        while len(files) <= k:
+            files.append(files[0] if files else out_name)
+        files[k] = out_name
+        scene.image_filenames = files
+        scene.image_filename = files[0]
         scene.image_status = "completed"
     except Exception as exc:
         scene.image_status = "failed"

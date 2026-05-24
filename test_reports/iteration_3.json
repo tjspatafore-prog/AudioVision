@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration-3 backend re-test of two fixes from iteration-2 + light regression. All 3 pytest cases PASS (116s wall-time, real Whisper+Gemini+ffmpeg, no mocks). Fix #1 (regenerate-image image_idx grows image_filenames) and Fix #2 (cancel/delete during pipeline no longer crashes render) are both confirmed working. Light regression on POST /projects with images_per_scene=2 + resolution=1080p also passes.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "Pipeline cancellation (cosmetic)",
+        "issue": "After cancel+delete during transcription, the background pipeline catches the next _is_cancelled True and returns cleanly. Logs show 'Cancelled during transcription' INFO — no traceback. NOTE: backend.err.log still contains stale tracebacks from PRE-FIX runs at 06:03 (traceback points to 'line 311 in _run_pipeline ... project = await _get_project(project_id)' which is OLD line numbering — current server.py line 311 is a comment, _get_project is now at line 317 after the inserted pre-render _is_cancelled block). These stale errors are from pipelines that started before the fix was deployed; rotating the log will clear them."
+      }
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iteration3_fixes.py",
+    "/app/test_reports/pytest/iteration3_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Both targeted fixes look correct: server.py:533 declares image_idx=0 default, k=clamp 0..2, builds correct out_name, pads and sets image_filenames[k] (lines 552-556), refreshes image_filename = filenames[0]. server.py:134-139 _is_cancelled returns True for missing doc OR status=='cancelled'. server.py:312-314 adds an explicit pre-render _is_cancelled check before _update_fields(status='rendering').",
+    "Minor: the pre-render check at line 307 and line 312 are now duplicated (no awaits between them) — one could be removed. Not a bug, just a small refactor.",
+    "Carry-over from iter-2: server.py is ~734 lines; consider splitting into models.py / pipeline.py / routes.py for maintainability.",
+    "Carry-over: GET /api/files/{project_id}/{filename} returns FileResponse without media_type sniffing — still relies on FastAPI guess."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration3_fixes.py"
+  ],
+  "success_rate": {
+    "backend": "3/3 tests PASS (100%). test_regression_images_per_scene_2_and_1080p ✓, test_fix2_delete_during_pipeline_no_render_crash ✓ (created+deleted project, slept 50s, scanned post-test log for 'could not be found' and 'Render subprocess failed' tied to this pid — none found), test_fix1_regenerate_image_idx_grows_filenames ✓ (1-image project pipeline ran to completion, then POST regenerate-image?image_idx=1 grew image_filenames from len=1 to len=2, scene_0000_1.png created on disk).",
+    "frontend": "not tested (backend-only request)"
+  },
+  "test_credentials": "n/a (no auth in this app)",
+  "seed_data_creation": "Reused /tmp/test_assets/jfk_short.mp3 (7s 21KB mono 16kHz mp3) from iteration-1/2. No new seed data.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iteration-3 confirmed both iter-2-reported fixes are live. Run /app/backend/tests/test_iteration3_fixes.py with REACT_APP_BACKEND_URL, MONGO_URL, DB_NAME exported (NOT loaded from .env by pytest). Each test cleans up its own project. The teaser flow was intentionally skipped in iter-3 to save LLM credits — it was already validated by iter-2 (test_teaser_generation_and_download in /app/backend/tests/test_iteration2_features.py).",
+  "rca_of_the_issue": "Both fixes from iter-2 verified. Fix #1: server.py:533 signature now includes `image_idx: int = 0`; lines 540-556 build the per-variation filename, pad image_filenames to length k+1, set image_filenames[k]=out_name, and re-sync image_filename = image_filenames[0]. Fix #2: server.py:134-139 _is_cancelled now treats a missing project doc as cancelled, and server.py:312-314 adds an explicit pre-render _is_cancelled gate so when DELETE removes the doc mid-pipeline, the next iteration returns cleanly instead of attempting to render the now-missing audio file. No render crashes observed in backend.err.log during the 50s post-delete window in test_fix2."
+}
