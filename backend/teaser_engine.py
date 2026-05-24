@@ -11,13 +11,19 @@ from typing import Tuple
 
 import numpy as np
 
+try:
+    import imageio_ffmpeg
+    FFMPEG_BIN = imageio_ffmpeg.get_ffmpeg_exe()
+except Exception:
+    FFMPEG_BIN = "ffmpeg"
+
 TEASER_SECONDS = 15.0
 
 
 def _decode_audio_to_array(audio_path: str) -> Tuple[np.ndarray, int]:
     """Decode any audio file to mono 16kHz int16 via ffmpeg → numpy."""
     cmd = [
-        "ffmpeg", "-y", "-i", audio_path,
+        FFMPEG_BIN, "-y", "-i", audio_path,
         "-f", "wav", "-ac", "1", "-ar", "16000",
         "-loglevel", "error",
         "pipe:1",
@@ -86,7 +92,7 @@ def render_teaser(
 
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     cmd = [
-        "ffmpeg", "-y",
+        FFMPEG_BIN, "-y",
         "-ss", f"{start:.3f}",
         "-t", f"{TEASER_SECONDS:.3f}",
         "-i", source_video_path,
