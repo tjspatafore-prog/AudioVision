@@ -1,0 +1,104 @@
+{
+  "project_name": "SonicVision AI - Music Video Creator",
+  "app_type": "hybrid_fullstack",
+  "theme_and_archetype": {
+    "theme": "dark",
+    "archetype": "Archetype 4 (Swiss & High-Contrast) with Archetype 7 (Electric) accents",
+    "description": "A high-end AI media tool vibe. Confident dark UI (Deep Obsidian), refined typography, micro-animations, glassy panels, and energetic Chartreuse accent color. Prioritizes progressive disclosure and bento-grid layouts."
+  },
+  "typography": {
+    "fonts": {
+      "headings": "Clash Display, Cabinet Grotesk, sans-serif",
+      "body": "Satoshi, Inter, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "hierarchy": {
+      "h1": "text-5xl sm:text-6xl tracking-tighter font-semibold text-zinc-50",
+      "h2": "text-3xl sm:text-4xl tracking-tight font-medium text-zinc-50",
+      "h3": "text-xl sm:text-2xl tracking-tight font-medium text-zinc-100",
+      "body": "text-base text-zinc-400 leading-relaxed",
+      "small_labels": "text-xs uppercase tracking-[0.2em] font-medium text-zinc-500"
+    }
+  },
+  "colors": {
+    "background": {
+      "base": "#0A0A0A",
+      "panel": "#121212",
+      "glass": "rgba(255, 255, 255, 0.03)"
+    },
+    "text": {
+      "primary": "#FAFAFA",
+      "secondary": "#A1A1AA",
+      "muted": "#71717A"
+    },
+    "accent": {
+      "primary": "#CCFF00",
+      "primary_hover": "#D4FF33",
+      "primary_text": "#0A0A0A",
+      "danger": "#FF4444"
+    },
+    "border": {
+      "default": "rgba(255, 255, 255, 0.1)",
+      "focus": "#CCFF00"
+    }
+  },
+  "layout_and_spacing": {
+    "philosophy": "Generous spacing (p-6, p-8), bento-grid modular layouts, asymmetrical tension.",
+    "patterns": {
+      "upload_page": "Mode A: Tetris Grid. Asymmetric split. Left side massive typography and drag-drop zone over hero_bg. Right side configuration (presets, aspect ratio, phrase grouping).",
+      "dashboard_history": "Mode B: Control Room Grid. Grid of previously generated projects with thumbnails.",
+      "editor_view": "Progressive disclosure layout. Fixed left preview player. Right scrolling vertical bento-list of scenes (thumbnail + editable transcript + timestamp + regenerate controls)."
+    },
+    "surfaces": {
+      "glassmorphism": "backdrop-blur-xl bg-white/5 border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4)]",
+      "flat_cards": "bg-[#121212] border border-white/5 rounded-2xl p-6"
+    }
+  },
+  "components_strategy": {
+    "buttons": "Primary: bg-[#CCFF00] text-black font-medium hover:bg-[#D4FF33] transition-all. Secondary: bg-white/10 text-white hover:bg-white/20 backdrop-blur-md.",
+    "inputs": "Shadcn based. bg-black/50 border-white/10 text-white focus:ring-1 focus:ring-[#CCFF00] rounded-xl.",
+    "sliders": "Accent colored thumb (#CCFF00), dark track.",
+    "progress_bar": "Glowing #CCFF00 bar with shadow-[0_0_15px_#CCFF00]. Large textual percentage overlay.",
+    "thumbnails": "Aspect ratio 16:9 or 9:16 based on selection, rounded-lg, overflow-hidden border border-white/10."
+  },
+  "media": {
+    "images": [
+      {
+        "category": "hero_background",
+        "url": "https://static.prod-images.emergentagent.com/jobs/dab2c443-1dc9-400a-8882-4a9480588b4d/images/6e735a4f94eaf27ba3889e1825991f97d746de4d9795e70075b4382dd9eb4ec4.png",
+        "description": "Hyper-modern abstract dark 3D texture of flowing glass with chartreuse light streaks. Use as a subtle, low-opacity (10-20%) background layer for the main upload page."
+      },
+      {
+        "category": "style_preset_1",
+        "url": "https://images.unsplash.com/photo-1710438399422-2fca27686bcd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHw0fHxjaW5lbWF0aWMlMjBhYnN0cmFjdCUyMGRhcmt8ZW58MHx8fHwxNzc5NTk4OTkwfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Cyber Neon abstract style thumbnail"
+      },
+      {
+        "category": "style_preset_2",
+        "url": "https://images.unsplash.com/photo-1557264322-b44d383a2906?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwyfHxjaW5lbWF0aWMlMjBhYnN0cmFjdCUyMGRhcmt8ZW58MHx8fHwxNzc5NTk4OTkwfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Vaporwave abstract style thumbnail"
+      },
+      {
+        "category": "style_preset_3",
+        "url": "https://images.pexels.com/photos/9665187/pexels-photo-9665187.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Cinematic Dust abstract style thumbnail"
+      },
+      {
+        "category": "empty_state_history",
+        "url": "https://images.unsplash.com/photo-1610716632318-acfc6a85d1ed?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA0MTJ8MHwxfHNlYXJjaHwxfHxtdXNpYyUyMHByb2R1Y2VyJTIwZGFyayUyMHN0dWRpb3xlbnwwfHx8fDE3Nzk1OTg5OTB8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Dark music producer studio for 'No projects yet' state."
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Strictly adhere to the dark theme layout. DO NOT implement a light/dark toggle. Force dark mode via Tailwind classes (bg-[#0A0A0A]).",
+    "Use Lucide React for all icons (e.g. Play, Pause, Download, Settings, RefreshCw).",
+    "Implement the Upload drag-and-drop zone with a dashed border that glows #CCFF00 on drag-over.",
+    "For the Progress View: show real-time transcription -> image generation -> rendering phases. Use a glowing progress bar and a dominant STOP/CANCEL button.",
+    "For the Scene Editor: Each scene card must have inputs for editing the lyric line, a nudge control for the timestamp, and a 'Regenerate Image' button over the thumbnail.",
+    "Include Text Overlay Controls panel (Font size, Color, Shadow opacity/blur, Position dropdown) that updates the preview live.",
+    "ALL interactive elements (buttons, inputs, scene cards) MUST have descriptive data-testid attributes (e.g., data-testid='upload-submit-button', data-testid='scene-text-input-0').",
+    "For the Project History dashboard, build a responsive grid displaying previously rendered projects with their thumbnails and status badges (e.g., 'Completed', 'Failed').",
+    "Add 'framer-motion' for subtle micro-interactions like hovering over preset cards and the appearance of the progress modal."
+  ]
+}
