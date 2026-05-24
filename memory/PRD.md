@@ -26,13 +26,17 @@ Turn songs into music videos: upload MP3/MP4/WAV, transcribe with accurate times
 - End-to-end pipeline: upload → transcribe → group → parallel image gen (sem=3) → MoviePy render → SRT
 - 15 style presets + custom style option
 - 16:9 / 9:16 aspect ratios
-- Stop/cancel mid-pipeline (SIGTERM ffmpeg via subprocess group)
+- **720p / 1080p resolution toggle** (per project, picked at upload)
+- **Multi-image-per-scene (1/2/3)** with alternating Ken Burns pans + crossfade per scene
+- Stop/cancel mid-pipeline (SIGTERM ffmpeg via subprocess group); _is_cancelled also catches mid-pipeline DELETEs
 - Resume / re-render after edits
 - Per-scene editing: text + start timestamp (auto-adjusts prev scene end)
-- Regenerate any scene image individually
+- Regenerate any specific image variation (image_idx 0/1/2) on a scene
 - Overlay controls: font size, color, shadow opacity/blur, position
 - MP4 + SRT downloads, embedded preview player, project history list with delete
-- 17/17 endpoints verified by testing subagent; only blocker observed is per-key Universal LLM budget
+- **Waveform scrubber** (wavesurfer.js) with draggable scene-region markers — click to jump, drag left edge to nudge a scene's start time
+- **Share-to-social teaser bundle**: finds the loudest 15s of audio, ffmpeg re-cuts to 9:16 + 1:1 MP4s with blurred-cover letterboxing
+- 21 endpoints verified across 3 test iterations (iter-1: 100% pass; iter-2: caught regen image_idx bug; iter-3: 3/3 pass on fixes)
 
 ## Prioritized backlog
 - P1: Audio waveform scrubber synced to scene markers in the editor
